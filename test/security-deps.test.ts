@@ -7,6 +7,10 @@ import { fileURLToPath } from "node:url";
 import { loadAllMarkdownDocs } from "../dist/core/loadMarkdown.js";
 import MarkdownIt from "markdown-it";
 import type { RenderShieldConfig } from "../dist/types.js";
+import {
+  MARKDOWN_IT_RANGE,
+  satisfiesMarkdownItCaret,
+} from "../scripts/markdownItRange.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const LOCKFILE = path.join(__dirname, "..", "package-lock.json");
@@ -73,11 +77,48 @@ describe("package identity (packaging compatibility)", () => {
   });
 });
 
-function markdownItPatch(version: string): number {
-  const match = /^14\.3\.(\d+)$/.exec(version);
-  if (!match) throw new Error(`Unexpected markdown-it version: ${version}`);
-  return Number(match[1]);
-}
+describe("^14.3.3 markdown-it range semantics", () => {
+  it("exports the declared npm caret range", () => {
+    expect(MARKDOWN_IT_RANGE).toBe("^14.3.3");
+  });
+
+  it.each([
+    ["14.3.3", "exact floor"],
+    ["14.3.4", "next patch"],
+    ["14.3.10", "later patch"],
+    ["14.4.0", "next minor"],
+    ["14.10.0", "later minor"],
+    ["14.3.3+build.1", "build metadata on floor"],
+  ])("accepts %s (%s)", (version) => {
+    expect(satisfiesMarkdownItCaret(version)).toBe(true);
+  });
+
+  it.each([
+    ["14.3.2", "patch below floor"],
+    ["14.3.1", "older 14.3.x"],
+    ["14.3.0", "14.3.0"],
+    ["14.2.0", "previous minor"],
+    ["14.0.0", "14.0"],
+    ["13.0.0", "previous major"],
+    ["14.3.3-0", "numeric prerelease on floor"],
+    ["14.3.3-beta.1", "prerelease on floor"],
+    ["14.3.4-rc.1", "prerelease above floor"],
+    ["14.4.0-alpha.1", "prerelease minor"],
+    ["14.3.3-beta.1+build", "prerelease plus build"],
+    ["15.0.0", "next major"],
+    ["15.0.3", "later 15.x"],
+    ["16.0.0", "later major"],
+    ["", "empty"],
+    ["14.3", "incomplete"],
+    ["14.3.3.1", "four-digit"],
+    ["v14.3.3", "v-prefix"],
+    ["14.03.3", "leading zero"],
+    ["^14.3.3", "range string"],
+    ["latest", "tag"],
+  ])("rejects %s (%s)", (version) => {
+    expect(satisfiesMarkdownItCaret(version)).toBe(false);
+  });
+});
 
 describe("patched dependency versions", () => {
   it("declares a patched markdown-it minimum range for published consumers", () => {
@@ -85,11 +126,11 @@ describe("patched dependency versions", () => {
       dependencies: Record<string, string>;
     };
     // Consumers do not receive this repo's lockfile; the declared range is the floor.
-    expect(pkg.dependencies["markdown-it"]).toBe("^14.3.3");
+    expect(pkg.dependencies["markdown-it"]).toBe(MARKDOWN_IT_RANGE);
   });
 
   it("lockfile resolves patched markdown-it, linkify-it, js-yaml, picomatch", () => {
-    expect(markdownItPatch(lockVersion("markdown-it"))).toBeGreaterThanOrEqual(3);
+    expect(satisfiesMarkdownItCaret(lockVersion("markdown-it"))).toBe(true);
     expect(lockVersion("linkify-it")).toBe("5.0.2");
     expect(lockVersion("js-yaml")).toMatch(/^4\./);
     expect(lockVersion("picomatch")).toBe("2.3.2");

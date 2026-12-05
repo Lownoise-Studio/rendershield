@@ -4,18 +4,19 @@
  *
  * 1. Build + npm pack
  * 2. Install tarball into a clean temp project
- * 3. Confirm CLI identities and core commands
- * 4. Confirm Node exports (including Doctor public API boundary)
- * 5. Confirm Doctor CLI from installed tarball (help, json, exit codes)
- * 6. Confirm TypeScript declarations resolve in a minimal consumer
- * 7. Confirm packed package version matches source
- * 8. Confirm packed consumer resolves patched markdown-it and production audit is clean
+ * 3. Confirm packed markdown-it range, production resolution, and production audit
+ * 4. Confirm CLI identities and core commands
+ * 5. Confirm Node exports (including Doctor public API boundary)
+ * 6. Confirm Doctor CLI from installed tarball (help, json, exit codes)
+ * 7. Confirm TypeScript declarations resolve in a minimal consumer
+ * 8. Confirm packed package version matches source
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { MARKDOWN_IT_RANGE, satisfiesMarkdownItCaret } from "./markdownItRange.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -85,6 +86,46 @@ function readPkgJson() {
   return JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
 }
 
+function collectMarkdownItVersions(node, acc = []) {
+  if (!node || typeof node !== "object") return acc;
+  const deps = node.dependencies;
+  if (deps && typeof deps === "object") {
+    const md = deps["markdown-it"];
+    if (md && typeof md.version === "string") acc.push(md.version);
+    for (const child of Object.values(deps)) {
+      collectMarkdownItVersions(child, acc);
+    }
+  }
+  return acc;
+}
+
+function resolveProductionMarkdownItVersion(consumerDir) {
+  const result = run(
+    "npm",
+    ["ls", "markdown-it", "--omit=dev", "--all", "--json"],
+    { cwd: consumerDir, allowNonZero: true }
+  );
+  let tree;
+  try {
+    tree = JSON.parse(result.stdout || "");
+  } catch {
+    fail(
+      `npm ls markdown-it --json failed (exit ${result.status}): ${result.stderr || result.stdout}`
+    );
+  }
+  const versions = [...new Set(collectMarkdownItVersions(tree))];
+  if (versions.length === 0) {
+    fail("packed consumer production tree has no markdown-it (npm ls --omit=dev --all)");
+  }
+  const bad = versions.filter((version) => !satisfiesMarkdownItCaret(version));
+  if (bad.length) {
+    fail(
+      `packed consumer markdown-it outside ${MARKDOWN_IT_RANGE}: ${bad.join(", ")} (resolved ${versions.join(", ")})`
+    );
+  }
+  return versions[0];
+}
+
 function writeDoctorFixture(root) {
   fs.mkdirSync(path.join(root, "content/blog"), { recursive: true });
   fs.writeFileSync(
@@ -148,9 +189,27 @@ function main() {
     );
     run("npm", ["install", tarballPath], { cwd: consumerDir, stdio: "inherit" });
 
-    log("3/8", "package identity + CLI bin");
     const installedPkgPath = path.join(consumerDir, "node_modules", PKG_NAME, "package.json");
     const installedPkg = JSON.parse(fs.readFileSync(installedPkgPath, "utf8"));
+
+    log("3/8", "packed consumer markdown-it range + production audit");
+    if (installedPkg.dependencies?.["markdown-it"] !== MARKDOWN_IT_RANGE) {
+      fail(
+        `expected packed markdown-it range ${MARKDOWN_IT_RANGE}, got ${JSON.stringify(installedPkg.dependencies?.["markdown-it"])}`
+      );
+    }
+    const markdownItVersion = resolveProductionMarkdownItVersion(consumerDir);
+    const consumerAudit = run(
+      "npm",
+      ["audit", "--omit=dev", "--audit-level=info"],
+      { cwd: consumerDir, allowNonZero: true, stdio: "inherit" }
+    );
+    if (consumerAudit.status !== 0) {
+      fail(`packed consumer npm audit --omit=dev expected exit 0, got ${consumerAudit.status}`);
+    }
+    log("3/8", `markdown-it@${markdownItVersion} (${MARKDOWN_IT_RANGE}) + production audit OK`);
+
+    log("4/8", "package identity + CLI bin");
     if (installedPkg.name !== PKG_NAME) {
       fail(`expected package name ${PKG_NAME}, got ${installedPkg.name}`);
     }
@@ -176,9 +235,9 @@ function main() {
         fail(`--help missing command: ${cmd}`);
       }
     }
-    log("3/8", "CLI identity OK");
+    log("4/8", "CLI identity OK");
 
-    log("4/8", `Node import ${PKG_NAME} + Doctor public API boundary`);
+    log("5/8", `Node import ${PKG_NAME} + Doctor public API boundary`);
     const importProbe = path.join(consumerDir, "import-probe.mjs");
     fs.writeFileSync(
       importProbe,
@@ -212,9 +271,9 @@ console.log("import OK", Object.keys(rs).sort().join(","));
 `.trimStart()
     );
     const importResult = run("node", [importProbe], { cwd: consumerDir });
-    log("4/8", (importResult.stdout || "").trim() || "import OK");
+    log("5/8", (importResult.stdout || "").trim() || "import OK");
 
-    log("5/8", "Doctor CLI from installed tarball");
+    log("6/8", "Doctor CLI from installed tarball");
     writeDoctorFixture(doctorFixtureDir);
     const cliBin = path.join(consumerDir, "node_modules", PKG_NAME, "dist", "cli.js");
     if (!fs.existsSync(cliBin)) {
@@ -312,9 +371,9 @@ console.log("import OK", Object.keys(rs).sort().join(","));
     } catch (err) {
       fail(`large doctor --json not parseable: ${err}`);
     }
-    log("5/8", "Doctor CLI OK");
+    log("6/8", "Doctor CLI OK");
 
-    log("6/8", "TypeScript declarations resolve");
+    log("7/8", "TypeScript declarations resolve");
     run("npm", ["install", "--no-save", "typescript@~5.5.4"], {
       cwd: consumerDir,
       stdio: "inherit",
@@ -405,41 +464,12 @@ void result;
       cwd: consumerDir,
       stdio: "inherit",
     });
-    log("6/8", "tsc --noEmit OK");
+    log("7/8", "tsc --noEmit OK");
 
-    log("7/8", `package version ${pkg.version} unchanged`);
+    log("8/8", `package version ${pkg.version} unchanged`);
     if (installedPkg.version !== pkg.version) {
       fail(`installed version ${installedPkg.version} != source ${pkg.version}`);
     }
-
-    log("8/8", "packed consumer markdown-it range + production audit");
-    if (installedPkg.dependencies?.["markdown-it"] !== "^14.3.3") {
-      fail(
-        `expected packed markdown-it range ^14.3.3, got ${JSON.stringify(installedPkg.dependencies?.["markdown-it"])}`
-      );
-    }
-    const markdownItPkgCandidates = [
-      path.join(consumerDir, "node_modules", PKG_NAME, "node_modules", "markdown-it", "package.json"),
-      path.join(consumerDir, "node_modules", "markdown-it", "package.json"),
-    ];
-    const markdownItPkgPath = markdownItPkgCandidates.find((candidate) => fs.existsSync(candidate));
-    if (!markdownItPkgPath) {
-      fail("packed consumer did not install markdown-it");
-    }
-    const markdownItPkg = JSON.parse(fs.readFileSync(markdownItPkgPath, "utf8"));
-    const markdownItMatch = /^14\.3\.(\d+)$/.exec(markdownItPkg.version || "");
-    if (!markdownItMatch || Number(markdownItMatch[1]) < 3) {
-      fail(`packed consumer resolved markdown-it@${markdownItPkg.version}, expected 14.3.3 or later 14.3.x`);
-    }
-    const consumerAudit = run(
-      "npm",
-      ["audit", "--omit=dev", "--audit-level=info"],
-      { cwd: consumerDir, allowNonZero: true, stdio: "inherit" }
-    );
-    if (consumerAudit.status !== 0) {
-      fail(`packed consumer npm audit --omit=dev expected exit 0, got ${consumerAudit.status}`);
-    }
-    log("8/8", `markdown-it@${markdownItPkg.version} + production audit OK`);
 
     console.log("\n[packaging-smoke] PASS\n");
   } finally {
