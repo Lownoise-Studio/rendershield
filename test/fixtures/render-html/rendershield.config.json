@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "site": {
+    "canonicalBase": "https://example.com",
+    "siteName": "Example",
+    "defaultOgImage": "https://example.com/og.jpg",
+    "authorName": "Author"
+  },
+  "content": {
+    "markdown": {
+      "baseDir": "content",
+      "collections": [
+        {
+          "name": "blog",
+          "pattern": "blog/**/*.md",
+          "routeBase": "/blog",
+          "schemaType": "Article"
+        }
+      ]
+    }
+  },
+  "output": {
+    "outDir": "dist-prerender",
+    "prettyHtml": true
+  },
+  "sitemap": { "enabled": false, "path": "/sitemap.xml" },
+  "robots": { "enabled": false, "path": "/robots.txt" },
+  "worker": {
+    "enabled": false,
+    "spaOrigin": "",
+    "rewriteRouteBases": [],
+    "botUserAgentPatterns": [],
+    "debugHeaders": false
+  }
+}

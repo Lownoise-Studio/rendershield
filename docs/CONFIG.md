@@ -49,7 +49,7 @@ Route: `{routeBase}/{slug}` → `dist-prerender/.../index.html`.
 | Field | Description |
 |-------|-------------|
 | `outDir` | Relative path inside project, e.g. `dist-prerender`. |
-| `prettyHtml` | Pretty-print HTML (default `true`). |
+| `prettyHtml` | Pretty-print generated page chrome (default `true`). When `false`, chrome is compact; Markdown body whitespace and JSON-LD values are preserved (including preformatted code and Unicode). |
 
 A successful build also writes `rendershield-manifest.json` at the root of `outDir` (local deterministic provenance; see [DEPLOY.md](../DEPLOY.md#build-manifest-local-provenance)).
 
@@ -87,7 +87,9 @@ noSnippet: true
 `robots` must be a non-empty string and emits an escaped `name="robots"` meta tag.
 `noSnippet` must be a boolean; `true` wraps the article content in a
 `section data-nosnippet`. It affects the article as a whole, not selected passages.
-Raw HTML remains disabled in Markdown. Defaults emit neither control.
+Raw HTML remains disabled in Markdown (`html: false`). The public renderer inserts
+that generated HTML without a second sanitizer; see [SECURITY.md](../SECURITY.md#generated-html-boundary).
+Defaults emit neither control.
 These fields describe the generated page; RenderShield does not copy controls
 from an existing SPA. These are search directives, not access controls.
 

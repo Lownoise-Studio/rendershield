@@ -28,3 +28,9 @@ RenderShield generates static HTML and an optional Cloudflare Worker template. D
 
 - Markdown frontmatter is **data-only YAML**. Plain `---` openers are preferred; `---yaml` and `---yml` are also accepted. Executable or alternate tags such as `---js`, `---javascript`, and `---json` are rejected. RenderShield does not execute JavaScript frontmatter.
 - Collection `pattern` values are developer-configured globs. RenderShield bounds pattern length, rejects control characters and extglob syntax, and disables fast-glob extglob/brace expansion for collection discovery.
+
+## Generated HTML boundary
+
+The public renderer (`renderPageHtml`) inserts `MarkdownDoc.htmlContent` as **generated HTML**. The built-in Markdown loader produces that HTML with markdown-it `html: false`, so Markdown source is not treated as raw HTML tags. Metadata attributes (title, description, URLs, robots) are HTML-escaped. JSON-LD is generated from structured metadata and serialized for HTML script context so values round-trip through HTML parsing and `JSON.parse`.
+
+The renderer does **not** run a second HTML sanitizer over generated markup. Blanket sanitization would change semantic content such as preformatted code. Programmatic callers who construct `MarkdownDoc` themselves must supply `htmlContent` from that pipeline or an equivalent generated-HTML source; raw untrusted HTML is outside the contract.
