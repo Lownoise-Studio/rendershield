@@ -5,18 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.3.0] - 2026-10-26
-
-- Add optional robots and noSnippet Markdown frontmatter without enabling raw HTML.
-- Add explicit production expectations for robots meta, X-Robots-Tag and data-nosnippet.
-- Document prerender-origin header configuration and verification limits.
-
 ## [Unreleased]
+
+### Fixed
+
+- Serialize JSON-LD for HTML script context so structured-data values round-trip through HTML parsing and `JSON.parse`. HTML-sensitive characters are encoded as JSON unicode escapes; JSON string values are unchanged.
+- Compact HTML (`output.prettyHtml: false`) no longer collapses whitespace inside generated Markdown or JSON-LD values, including preformatted code, multiple spaces, and Unicode spaces.
+
+### Changed
+
+- Document the public renderer’s trusted generated-HTML boundary: `htmlContent` is inserted as markdown-it generated HTML (`html: false`). The renderer HTML-escapes metadata attributes and does not apply a second HTML sanitizer.
 
 ### Security
 
 - Raise the declared `markdown-it` range to `^14.3.3` so published consumers resolve a patched 14.3.x line. Consumers do not receive this repository's lockfile.
 - Add a CI job that fails on any production (`npm audit --omit=dev`) finding, with no suppression.
+
+## [1.3.0] - 2026-10-26
+
+- Add optional robots and noSnippet Markdown frontmatter without enabling raw HTML.
+- Add explicit production expectations for robots meta, X-Robots-Tag and data-nosnippet.
+- Document prerender-origin header configuration and verification limits.
 
 ## [1.2.4] - 2026-09-24
 
