@@ -6,6 +6,19 @@ on:
   pull_request:
 
 jobs:
+  audit-prod:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      # Fail on any production-tree advisory. No continue-on-error, allowlist,
+      # or other suppression. --audit-level=info fails even on info findings.
+      - run: npm audit --omit=dev --audit-level=info
+
   test:
     runs-on: ubuntu-latest
     strategy:

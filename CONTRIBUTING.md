@@ -27,7 +27,7 @@ npm test
 
 - Describe the problem and the approach.
 - Link related issues when applicable.
-- Ensure CI passes (build + tests on Node 18, 20, 22).
+- Ensure CI passes (build + tests on Node 18, 20, 22; production `npm audit --omit=dev`).
 
 ## Code style
 
