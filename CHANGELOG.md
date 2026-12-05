@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Raise the declared `markdown-it` range to `^14.3.3` so published consumers resolve a patched 14.3.x line. Consumers do not receive this repository's lockfile.
+- Add a CI job that fails on any production (`npm audit --omit=dev`) finding, with no suppression.
+
 ## [1.2.4] - 2026-09-24
 
 ### Added

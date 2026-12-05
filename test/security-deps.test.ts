@@ -73,9 +73,23 @@ describe("package identity (packaging compatibility)", () => {
   });
 });
 
+function markdownItPatch(version: string): number {
+  const match = /^14\.3\.(\d+)$/.exec(version);
+  if (!match) throw new Error(`Unexpected markdown-it version: ${version}`);
+  return Number(match[1]);
+}
+
 describe("patched dependency versions", () => {
+  it("declares a patched markdown-it minimum range for published consumers", () => {
+    const pkg = fs.readJsonSync(path.join(__dirname, "..", "package.json")) as {
+      dependencies: Record<string, string>;
+    };
+    // Consumers do not receive this repo's lockfile; the declared range is the floor.
+    expect(pkg.dependencies["markdown-it"]).toBe("^14.3.3");
+  });
+
   it("lockfile resolves patched markdown-it, linkify-it, js-yaml, picomatch", () => {
-    expect(lockVersion("markdown-it")).toMatch(/^14\.(2|3)\./);
+    expect(markdownItPatch(lockVersion("markdown-it"))).toBeGreaterThanOrEqual(3);
     expect(lockVersion("linkify-it")).toBe("5.0.2");
     expect(lockVersion("js-yaml")).toMatch(/^4\./);
     expect(lockVersion("picomatch")).toBe("2.3.2");
