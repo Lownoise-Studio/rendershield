@@ -1,4 +1,12 @@
+import { parse } from "parse5";
 import { renderShieldError } from "../errors.js";
+
+type HtmlNode = {
+  nodeName: string;
+  value?: string;
+  attrs?: Array<{ name: string; value: string }>;
+  childNodes?: HtmlNode[];
+};
 
 export type ValidateParams = {
   html: string;
@@ -63,15 +71,32 @@ function getOgContent(html: string, property: string): string | null {
   return contentMatch?.[1]?.trim() ?? null;
 }
 
-/** Returns all JSON-LD script tag contents (order preserved). Many pages emit multiple: WebPage, BreadcrumbList, Organization, etc. */
+function htmlAttr(node: HtmlNode, name: string): string | undefined {
+  return node.attrs?.find((a) => a.name === name)?.value;
+}
+
+function htmlText(node: HtmlNode): string {
+  if (node.nodeName === "#text") return node.value ?? "";
+  return (node.childNodes ?? []).map(htmlText).join("");
+}
+
+/**
+ * Returns all JSON-LD script tag contents (order preserved) using an HTML
+ * parser so extraction matches how browsers split script data.
+ */
 function getAllJsonLdScripts(html: string): string[] {
-  const re = /<script\s+[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
   const out: string[] = [];
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(html)) !== null) {
-    const content = (m[1] ?? "").trim();
-    if (content.length > 0) out.push(content);
-  }
+  const visit = (node: HtmlNode): void => {
+    if (node.nodeName === "script") {
+      const type = htmlAttr(node, "type")?.trim().toLowerCase();
+      if (type === "application/ld+json") {
+        const content = htmlText(node).trim();
+        if (content.length > 0) out.push(content);
+      }
+    }
+    for (const child of node.childNodes ?? []) visit(child);
+  };
+  visit(parse(html) as HtmlNode);
   return out;
 }
 

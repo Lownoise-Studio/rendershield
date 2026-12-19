@@ -11,6 +11,8 @@ import {
   validateRouteSlug,
 } from "./routePathSafety.js";
 
+// Generated-HTML boundary: html:false so Markdown cannot inject raw HTML tags.
+// renderPageHtml inserts this output as trusted generated markup (not re-sanitized).
 const md = new MarkdownIt({ html: false, linkify: true, typographer: true });
 
 const REQUIRED_FIELDS = "title, excerpt, datePublished, coverImage, slug";

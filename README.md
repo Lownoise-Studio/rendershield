@@ -294,6 +294,8 @@ await cmdDoctor(process.cwd(), { json: true });
 
 Exported commands, config loaders, HTML renderer, contract validators, artifact generators, and Doctor types are available from the package root. Errors throw `RenderShieldError` with stable `code` values for CI and tooling. ESM `import` only (no CommonJS `require`).
 
+`renderPageHtml` trusts `MarkdownDoc.htmlContent` as **generated HTML** from the built-in Markdown loader (markdown-it `html: false`). It HTML-escapes metadata attributes, serializes JSON-LD for HTML script context, and does not apply a second HTML sanitizer. Callers who pass their own `htmlContent` must stay within that generated-HTML boundary. See [SECURITY.md](SECURITY.md#generated-html-boundary).
+
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup.
 
 ### Architecture

@@ -53,6 +53,6 @@ export type RenderShieldConfig = {
     slug: string;
     robots?: string;
     noSnippet?: boolean; // Exclude the generated article from search snippets.
-    htmlContent: string; // rendered <p>...
+    htmlContent: string; // generated HTML from markdown-it (html:false); inserted as trusted markup by renderPageHtml
   };
   

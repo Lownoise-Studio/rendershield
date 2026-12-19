@@ -149,6 +149,13 @@ describe("checkPrerenderContract", () => {
     expect(result.missing.some((m) => m.includes("short"))).toBe(true);
   });
 
+  it("parses JSON-LD that uses HTML script-safe unicode escapes", () => {
+    const jsonLd = `<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"When A \\u003c B","datePublished":"2024-01-15"}</script>`;
+    const html = baseHtml(jsonLd);
+    const result = checkPrerenderContract(html);
+    expect(result.ok).toBe(true);
+  });
+
   it("respects allowedJsonLdTypes option", () => {
     const jsonLd = `<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","name":"FAQ"}</script>`;
     const html = baseHtml(jsonLd);
