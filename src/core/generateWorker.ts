@@ -47,13 +47,14 @@ export default {
     const ua = request.headers.get("User-Agent") || "";
     const bot = isBot(ua);
 
-    const isGetLike = request.method === "GET" || request.method === "HEAD";
+    const isHead = request.method === "HEAD";
+    const isGetLike = request.method === "GET" || isHead;
     const rewrite = bot && isGetLike && shouldRewrite(url.pathname);
 
     try {
       if (!rewrite) {
         const passResp = await fetch(request);
-        const out = new Response(passResp.body, passResp);
+        const out = new Response(isHead ? null : passResp.body, passResp);
         out.headers.set("x-rendershield", "pass-through");
         return out;
       }
@@ -66,12 +67,12 @@ export default {
       headers.set("Accept", "text/html");
       headers.set("User-Agent", ua);
 
-      const resp = await fetch(originUrl, { method: "GET", headers });
+      const resp = await fetch(originUrl, { method: request.method, headers });
 
       if (!resp.ok) {
         const fallbackUrl = origin + url.pathname + url.search;
-        const fb = await fetch(fallbackUrl, { method: "GET", headers });
-        const out = new Response(fb.body, fb);
+        const fb = await fetch(fallbackUrl, { method: request.method, headers });
+        const out = new Response(isHead ? null : fb.body, fb);
         out.headers.set("x-rendershield", "bot-fallback");
         ${cfg.worker.debugHeaders ? `out.headers.set("X-Bot-Detected", "true");
         out.headers.set("X-Prerender-Fallback", "true");
@@ -79,16 +80,16 @@ export default {
         return out;
       }
 
-      const out = new Response(resp.body, resp);
+      const out = new Response(isHead ? null : resp.body, resp);
       out.headers.set("x-rendershield", "bot-hit");
       ${cfg.worker.debugHeaders ? `out.headers.set("X-Bot-Detected", "true");
       out.headers.set("X-Prerender", "true");
       out.headers.set("X-Final-Path", finalPath);` : ""}
       return out;
     } catch (err) {
-      return new Response("Service temporarily unavailable.", {
+      return new Response(isHead ? null : "Service temporarily unavailable.", {
         status: 500,
-        headers: { "Content-Type": "text/plain; charset=utf-8" }
+        headers: { "Content-Type": "text/plain; charset=utf-8", "x-rendershield": "error" }
       });
     }
   }
