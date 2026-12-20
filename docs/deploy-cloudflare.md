@@ -41,7 +41,11 @@ Every response from the Worker includes an **x-rendershield** header so routing 
 
 - **pass-through** — request was not rewritten (human or path not in rewrite bases)
 - **bot-hit** — bot request was rewritten and prerendered HTML was served
-- **bot-fallback** — bot request was rewritten but the origin returned non-200; Worker fell back to the SPA
+- **bot-fallback** — bot request was rewritten but the prerender origin returned a non-success status; Worker fell back to the SPA
+- **error** — the Worker encountered an exception and returned HTTP 500
+
+Bot GET and HEAD requests use their original method when fetching prerendered
+HTML or falling back. HEAD responses contain no body.
 
 If prerendered output is missing or incomplete, RenderShield fails the build.
 
@@ -143,7 +147,7 @@ Submit the sitemap URL in Google Search Console.
 After deploying the Worker and hosting prerendered output, run:
 
 ```bash
-rendershield verify --prod https://yourdomain.com
+rendershield verify --prod https://yourdomain.com/blog/example
 ```
 
 This command:
@@ -209,8 +213,12 @@ Check:
 
 This typically indicates a Host header mismatch.
 
-Ensure the Worker constructs a fresh request to the origin rather than
-forwarding incoming request headers directly.
+The Worker constructs fresh origin requests for rewritten bot traffic and
+forwards non-rewritten requests unchanged. For pass-through 421 errors, check
+that the routed hostname and origin configuration agree. Do not blindly
+rewrite pass-through requests to `spaOrigin`; this can change the existing
+application routing behavior, particularly when the SPA origin uses the same
+hostname as the Worker route.
 
 ### Redirect loops
 
