@@ -7,14 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.1]
+
 ### Fixed
 
 - Serialize JSON-LD for HTML script context so structured-data values round-trip through HTML parsing and `JSON.parse`. HTML-sensitive characters are encoded as JSON unicode escapes; JSON string values are unchanged.
 - Compact HTML (`output.prettyHtml: false`) no longer collapses whitespace inside generated Markdown or JSON-LD values, including preformatted code, multiple spaces, and Unicode spaces.
+- Generated Workers preserve the original GET or HEAD method on bot rewrites and fallback; HEAD responses omit the body.
+- Generated Workers label the existing HTTP 500 error response with `x-rendershield: error`.
 
 ### Changed
 
 - Document the public renderer’s trusted generated-HTML boundary: `htmlContent` is inserted as markdown-it generated HTML (`html: false`). The renderer HTML-escapes metadata attributes and does not apply a second HTML sanitizer.
+- Clarify the limits of local and production verification and document Worker pass-through behavior.
+- List the current 1.3.x line in the security support policy, retaining existing 1.2.x support.
 
 ### Security
 
